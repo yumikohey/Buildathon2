@@ -2,7 +2,7 @@ import * as prismic from '@prismicio/client'
 
 // Prismic repository configuration
 const repositoryName = 'voice-slides' // Replace with your actual repository name
-const accessToken = process.env.REACT_APP_PRISMIC_ACCESS_TOKEN // Optional, for private repos
+const accessToken = import.meta.env.VITE_PRISMIC_ACCESS_TOKEN // Optional, for private repos
 
 // Create the Prismic client
 const client = prismic.createClient(repositoryName, {

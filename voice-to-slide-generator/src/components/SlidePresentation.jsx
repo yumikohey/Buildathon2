@@ -1,231 +1,478 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { 
+  ChevronLeft, 
+  ChevronRight, 
+  Play, 
+  Pause, 
+  Maximize, 
+  Minimize, 
+  Eye, 
+  EyeOff,
+  Grid3X3,
+  SkipBack,
+  SkipForward
+} from 'lucide-react'
+import { PrismicRichText } from '@prismicio/react'
+import '../styles/SlidePresentation.css'
 
-const SlidePresentation = ({ slides }) => {
+/**
+ * Production-ready SlidePresentation component with Spotify theme integration
+ * Features: Keyboard navigation, accessibility, animations, responsive design
+ */
+const SlidePresentation = ({ 
+  slides = [], 
+  onSlideChange,
+  autoPlay = false,
+  autoPlayInterval = 5000,
+  showThumbnails = true,
+  showSpeakerNotes = true,
+  className = ''
+}) => {
+  // State management
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
-  const [showSpeakerNotes, setShowSpeakerNotes] = useState(true)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [showNotes, setShowNotes] = useState(showSpeakerNotes)
+  const [showThumbnailGrid, setShowThumbnailGrid] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(autoPlay)
+  const [isLoading, setIsLoading] = useState(false)
 
-  if (!slides || slides.length === 0) {
-    return <div>No slides to display</div>
-  }
+  // Memoized values
+  const currentSlide = useMemo(() => slides[currentSlideIndex], [slides, currentSlideIndex])
+  const hasSlides = slides && slides.length > 0
+  const isFirstSlide = currentSlideIndex === 0
+  const isLastSlide = currentSlideIndex === slides.length - 1
 
-  const currentSlide = slides[currentSlideIndex]
-
-  const nextSlide = () => {
-    if (currentSlideIndex < slides.length - 1) {
-      setCurrentSlideIndex(currentSlideIndex + 1)
+  // Navigation functions
+  const goToSlide = useCallback((index) => {
+    if (index >= 0 && index < slides.length) {
+      setCurrentSlideIndex(index)
+      onSlideChange?.(index, slides[index])
     }
-  }
+  }, [slides, onSlideChange])
 
-  const prevSlide = () => {
-    if (currentSlideIndex > 0) {
-      setCurrentSlideIndex(currentSlideIndex - 1)
+  const nextSlide = useCallback(() => {
+    if (!isLastSlide) {
+      goToSlide(currentSlideIndex + 1)
     }
+  }, [currentSlideIndex, isLastSlide, goToSlide])
+
+  const prevSlide = useCallback(() => {
+    if (!isFirstSlide) {
+      goToSlide(currentSlideIndex - 1)
+    }
+  }, [currentSlideIndex, isFirstSlide, goToSlide])
+
+  const toggleFullscreen = useCallback(() => {
+    setIsFullscreen(prev => !prev)
+  }, [])
+
+  const toggleNotes = useCallback(() => {
+    setShowNotes(prev => !prev)
+  }, [])
+
+  const toggleThumbnailGrid = useCallback(() => {
+    setShowThumbnailGrid(prev => !prev)
+  }, [])
+
+  const toggleAutoPlay = useCallback(() => {
+    setIsPlaying(prev => !prev)
+  }, [])
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      switch (event.key) {
+        case 'ArrowRight':
+        case ' ':
+          event.preventDefault()
+          nextSlide()
+          break
+        case 'ArrowLeft':
+          event.preventDefault()
+          prevSlide()
+          break
+        case 'Home':
+          event.preventDefault()
+          goToSlide(0)
+          break
+        case 'End':
+          event.preventDefault()
+          goToSlide(slides.length - 1)
+          break
+        case 'Escape':
+          if (isFullscreen) {
+            setIsFullscreen(false)
+          }
+          if (showThumbnailGrid) {
+            setShowThumbnailGrid(false)
+          }
+          break
+        case 'f':
+        case 'F':
+          if (event.ctrlKey || event.metaKey) {
+            event.preventDefault()
+            toggleFullscreen()
+          }
+          break
+        case 'g':
+        case 'G':
+          event.preventDefault()
+          toggleThumbnailGrid()
+          break
+        case 'n':
+        case 'N':
+          event.preventDefault()
+          toggleNotes()
+          break
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [nextSlide, prevSlide, goToSlide, slides.length, isFullscreen, showThumbnailGrid, toggleFullscreen, toggleThumbnailGrid, toggleNotes])
+
+  // Auto-play functionality
+  useEffect(() => {
+    if (!isPlaying || isLastSlide) return
+
+    const interval = setInterval(() => {
+      nextSlide()
+    }, autoPlayInterval)
+
+    return () => clearInterval(interval)
+  }, [isPlaying, isLastSlide, nextSlide, autoPlayInterval])
+
+  // Rich text serializer for Prismic content
+  const richTextComponents = {
+    paragraph: ({ children }) => (
+      <p className="slide-paragraph">{children}</p>
+    ),
+    heading1: ({ children }) => (
+      <h1 className="slide-heading-1">{children}</h1>
+    ),
+    heading2: ({ children }) => (
+      <h2 className="slide-heading-2">{children}</h2>
+    ),
+    heading3: ({ children }) => (
+      <h3 className="slide-heading-3">{children}</h3>
+    ),
+    list: ({ children }) => (
+      <ul className="slide-list">{children}</ul>
+    ),
+    listItem: ({ children }) => (
+      <li className="slide-list-item">{children}</li>
+    ),
+    strong: ({ children }) => (
+      <strong className="slide-strong">{children}</strong>
+    ),
+    em: ({ children }) => (
+      <em className="slide-emphasis">{children}</em>
+    )
   }
 
-  const goToSlide = (index) => {
-    setCurrentSlideIndex(index)
-  }
-
+  // Format content for display
   const formatContent = (content) => {
-    if (!content) return ''
-    
-    // Split by newlines and render as separate elements
-    return content.split('\n').map((line, index) => {
-      if (line.trim().startsWith('•')) {
+    if (!content) return null
+
+    // If content is a Prismic rich text field
+    if (Array.isArray(content) && content[0]?.type) {
+      return <PrismicRichText field={content} components={richTextComponents} />
+    }
+
+    // If content is plain text with bullet points
+    if (typeof content === 'string') {
+      return content.split('\n').map((line, index) => {
+        const trimmedLine = line.trim()
+        if (!trimmedLine) return null
+
+        if (trimmedLine.startsWith('•')) {
+          return (
+            <li key={index} className="slide-bullet-item">
+              {trimmedLine.substring(1).trim()}
+            </li>
+          )
+        }
+        
         return (
-          <li key={index} style={{ marginBottom: '8px' }}>
-            {line.trim().substring(1).trim()}
-          </li>
-        )
-      } else if (line.trim()) {
-        return (
-          <p key={index} style={{ marginBottom: '12px' }}>
-            {line.trim()}
+          <p key={index} className="slide-paragraph">
+            {trimmedLine}
           </p>
         )
-      }
-      return null
-    }).filter(Boolean)
+      }).filter(Boolean)
+    }
+
+    return content
   }
 
-  const getSlideStyle = (slideType) => {
-    const baseStyle = {
-      background: 'white',
-      border: '1px solid #ddd',
-      borderRadius: '8px',
-      padding: '40px',
-      minHeight: '500px',
-      boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: slideType === 'title' ? 'center' : 'flex-start'
+  // Get slide type styling
+  const getSlideTypeClass = (slideType) => {
+    switch (slideType) {
+      case 'title':
+        return 'slide-title-type'
+      case 'conclusion':
+        return 'slide-conclusion-type'
+      case 'section':
+        return 'slide-section-type'
+      default:
+        return 'slide-content-type'
     }
+  }
 
-    if (slideType === 'title') {
-      return {
-        ...baseStyle,
-        textAlign: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white',
-        border: 'none'
-      }
-    }
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="slide-presentation-loading">
+        <div className="loading-skeleton slide-skeleton" />
+        <div className="loading-skeleton controls-skeleton" />
+      </div>
+    )
+  }
 
-    if (slideType === 'conclusion') {
-      return {
-        ...baseStyle,
-        textAlign: 'center',
-        background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-        color: 'white',
-        border: 'none'
-      }
-    }
-
-    return baseStyle
+  // Empty state
+  if (!hasSlides) {
+    return (
+      <div className="slide-presentation-empty">
+        <div className="empty-state">
+          <Grid3X3 size={48} className="empty-icon" />
+          <h3 className="empty-title">No slides to display</h3>
+          <p className="empty-description">
+            Create your first presentation to get started
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div className="slides-container">
-      {/* Slide Navigation */}
-      <div className="slide-navigation">
-        <button 
-          className="button" 
-          onClick={prevSlide}
-          disabled={currentSlideIndex === 0}
-        >
-          ← Previous
-        </button>
-        
-        <div className="slide-counter">
-          Slide {currentSlideIndex + 1} of {slides.length}
-        </div>
-        
-        <button 
-          className="button" 
-          onClick={nextSlide}
-          disabled={currentSlideIndex === slides.length - 1}
-        >
-          Next →
-        </button>
-      </div>
-
-      {/* Slide Thumbnails */}
-      <div style={{ 
-        display: 'flex', 
-        gap: '10px', 
-        marginBottom: '20px', 
-        overflowX: 'auto',
-        padding: '10px 0'
-      }}>
-        {slides.map((slide, index) => (
-          <button
-            key={slide.id}
-            onClick={() => goToSlide(index)}
-            style={{
-              minWidth: '80px',
-              height: '60px',
-              border: index === currentSlideIndex ? '3px solid #667eea' : '1px solid #ddd',
-              borderRadius: '4px',
-              background: index === currentSlideIndex ? '#f0f8ff' : 'white',
-              cursor: 'pointer',
-              fontSize: '12px',
-              padding: '5px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center'
-            }}
+    <div className={`slide-presentation ${isFullscreen ? 'fullscreen' : ''} ${className}`}>
+      {/* Main Controls */}
+      <div className="slide-controls">
+        <div className="controls-left">
+          <button 
+            className="control-button"
+            onClick={prevSlide}
+            disabled={isFirstSlide}
+            aria-label="Previous slide"
+            title="Previous slide (←)"
           >
-            {slide.title.length > 15 ? slide.title.substring(0, 15) + '...' : slide.title}
+            <ChevronLeft size={20} />
           </button>
-        ))}
-      </div>
+          
+          <div className="slide-counter">
+            <span className="current-slide">{currentSlideIndex + 1}</span>
+            <span className="slide-separator">/</span>
+            <span className="total-slides">{slides.length}</span>
+          </div>
+          
+          <button 
+            className="control-button"
+            onClick={nextSlide}
+            disabled={isLastSlide}
+            aria-label="Next slide"
+            title="Next slide (→)"
+          >
+            <ChevronRight size={20} />
+          </button>
+        </div>
 
-      {/* Current Slide */}
-      <div className="slide" style={getSlideStyle(currentSlide.type)}>
-        <h2 style={{ 
-          fontSize: currentSlide.type === 'title' ? '2.5rem' : '2rem',
-          marginBottom: '30px',
-          color: currentSlide.type === 'title' || currentSlide.type === 'conclusion' ? 'white' : '#333'
-        }}>
-          {currentSlide.title}
-        </h2>
-        
-        <div className="slide-content" style={{
-          fontSize: '1.2rem',
-          lineHeight: '1.8',
-          color: currentSlide.type === 'title' || currentSlide.type === 'conclusion' ? 'white' : '#444'
-        }}>
-          {currentSlide.content.includes('•') ? (
-            <ul style={{ listStyle: 'none', padding: 0 }}>
-              {formatContent(currentSlide.content)}
-            </ul>
-          ) : (
-            <div>
-              {formatContent(currentSlide.content)}
-            </div>
-          )}
+        <div className="controls-center">
+          <button
+            className="control-button"
+            onClick={() => goToSlide(0)}
+            disabled={isFirstSlide}
+            aria-label="First slide"
+            title="First slide (Home)"
+          >
+            <SkipBack size={20} />
+          </button>
+
+          <button
+            className="control-button play-pause"
+            onClick={toggleAutoPlay}
+            aria-label={isPlaying ? 'Pause presentation' : 'Play presentation'}
+            title={isPlaying ? 'Pause auto-play' : 'Start auto-play'}
+          >
+            {isPlaying ? <Pause size={20} /> : <Play size={20} />}
+          </button>
+
+          <button
+            className="control-button"
+            onClick={() => goToSlide(slides.length - 1)}
+            disabled={isLastSlide}
+            aria-label="Last slide"
+            title="Last slide (End)"
+          >
+            <SkipForward size={20} />
+          </button>
+        </div>
+
+        <div className="controls-right">
+          <button
+            className="control-button"
+            onClick={toggleThumbnailGrid}
+            aria-label="Toggle slide grid"
+            title="Show slide grid (G)"
+          >
+            <Grid3X3 size={20} />
+          </button>
+
+          <button
+            className="control-button"
+            onClick={toggleNotes}
+            aria-label="Toggle speaker notes"
+            title="Toggle speaker notes (N)"
+          >
+            {showNotes ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
+
+          <button
+            className="control-button"
+            onClick={toggleFullscreen}
+            aria-label="Toggle fullscreen"
+            title="Toggle fullscreen (Ctrl+F)"
+          >
+            {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </button>
         </div>
       </div>
 
-      {/* Speaker Notes Toggle */}
-      <div style={{ marginTop: '20px', textAlign: 'center' }}>
-        <button 
-          className="button" 
-          onClick={() => setShowSpeakerNotes(!showSpeakerNotes)}
-          style={{ background: '#6c757d' }}
-        >
-          {showSpeakerNotes ? '👁️ Hide' : '👁️ Show'} Speaker Notes
-        </button>
+      {/* Progress Bar */}
+      <div className="slide-progress">
+        <div 
+          className="progress-fill"
+          style={{ width: `${((currentSlideIndex + 1) / slides.length) * 100}%` }}
+        />
+      </div>
+
+      {/* Thumbnail Grid Overlay */}
+      <AnimatePresence>
+        {showThumbnailGrid && (
+          <motion.div
+            className="thumbnail-grid-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowThumbnailGrid(false)}
+          >
+            <motion.div
+              className="thumbnail-grid"
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {slides.map((slide, index) => (
+                <motion.button
+                  key={slide.id || index}
+                  className={`thumbnail-card ${index === currentSlideIndex ? 'active' : ''}`}
+                  onClick={() => {
+                    goToSlide(index)
+                    setShowThumbnailGrid(false)
+                  }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <div className={`thumbnail-content ${getSlideTypeClass(slide.type)}`}>
+                    <h4 className="thumbnail-title">
+                      {slide.title?.length > 30 
+                        ? `${slide.title.substring(0, 30)}...` 
+                        : slide.title
+                      }
+                    </h4>
+                    <div className="thumbnail-index">{index + 1}</div>
+                  </div>
+                </motion.button>
+              ))}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Slide Display */}
+      <div className="slide-container">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentSlideIndex}
+            className={`slide ${getSlideTypeClass(currentSlide.type)}`}
+            initial={{ opacity: 0, x: 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -50 }}
+            transition={{ duration: 0.3, ease: 'easeInOut' }}
+          >
+            <div className="slide-header">
+              <h1 className="slide-title">
+                {currentSlide.title}
+              </h1>
+            </div>
+            
+            <div className="slide-content">
+              {currentSlide.content?.includes('•') ? (
+                <ul className="slide-bullet-list">
+                  {formatContent(currentSlide.content)}
+                </ul>
+              ) : (
+                <div className="slide-text-content">
+                  {formatContent(currentSlide.content)}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Speaker Notes */}
-      {showSpeakerNotes && currentSlide.speakerNotes && (
-        <div className="speaker-notes">
-          <h4>Speaker Notes</h4>
-          <p>{currentSlide.speakerNotes}</p>
+      <AnimatePresence>
+        {showNotes && currentSlide.speakerNotes && (
+          <motion.div
+            className="speaker-notes"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="notes-header">
+              <h4 className="notes-title">Speaker Notes</h4>
+              <button
+                className="notes-close"
+                onClick={toggleNotes}
+                aria-label="Close speaker notes"
+              >
+                <EyeOff size={16} />
+              </button>
+            </div>
+            <div className="notes-content">
+              {formatContent(currentSlide.speakerNotes)}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Slide Thumbnails (Bottom) */}
+      {showThumbnails && !isFullscreen && (
+        <div className="slide-thumbnails">
+          <div className="thumbnails-container">
+            {slides.map((slide, index) => (
+              <button
+                key={slide.id || index}
+                className={`thumbnail-button ${index === currentSlideIndex ? 'active' : ''}`}
+                onClick={() => goToSlide(index)}
+                aria-label={`Go to slide ${index + 1}: ${slide.title}`}
+              >
+                <div className={`thumbnail-preview ${getSlideTypeClass(slide.type)}`}>
+                  <span className="thumbnail-number">{index + 1}</span>
+                </div>
+                <span className="thumbnail-label">
+                  {slide.title?.length > 12 
+                    ? `${slide.title.substring(0, 12)}...` 
+                    : slide.title
+                  }
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
-
-      {/* Slide Overview */}
-      <div style={{ 
-        marginTop: '30px', 
-        padding: '20px', 
-        background: '#f8f9fa', 
-        borderRadius: '8px',
-        border: '1px solid #e9ecef'
-      }}>
-        <h4 style={{ marginBottom: '15px', color: '#495057' }}>Presentation Overview</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>
-          {slides.map((slide, index) => (
-            <div 
-              key={slide.id}
-              style={{
-                padding: '10px',
-                background: 'white',
-                borderRadius: '4px',
-                border: '1px solid #dee2e6',
-                cursor: 'pointer'
-              }}
-              onClick={() => goToSlide(index)}
-            >
-              <strong style={{ color: '#495057' }}>
-                {index + 1}. {slide.title}
-              </strong>
-              <p style={{ 
-                fontSize: '12px', 
-                color: '#6c757d', 
-                marginTop: '5px',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
-              }}>
-                {slide.content.replace(/[•\n]/g, ' ').substring(0, 50)}...
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

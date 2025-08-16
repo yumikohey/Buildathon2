@@ -1,6 +1,11 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { Download, Eye, FileText, Check, AlertCircle } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import '../styles/ExportButton.css'
 
 const ExportButton = ({ slides }) => {
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportStatus, setExportStatus] = useState(null) // 'success' | 'error' | null
   
   const generateHTMLPresentation = () => {
     const html = `<!DOCTYPE html>
@@ -280,80 +285,179 @@ const ExportButton = ({ slides }) => {
     }
   }
 
-  const downloadHTML = () => {
-    const htmlContent = generateHTMLPresentation()
-    const blob = new Blob([htmlContent], { type: 'text/html' })
-    const url = URL.createObjectURL(blob)
-    
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${slides[0]?.title?.replace(/[^a-z0-9]/gi, '_') || 'presentation'}_${Date.now()}.html`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    
-    URL.revokeObjectURL(url)
+  const downloadHTML = async () => {
+    try {
+      setIsExporting(true)
+      setExportStatus(null)
+      
+      // Simulate processing time for better UX
+      await new Promise(resolve => setTimeout(resolve, 800))
+      
+      const htmlContent = generateHTMLPresentation()
+      const blob = new Blob([htmlContent], { type: 'text/html' })
+      const url = URL.createObjectURL(blob)
+      
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${slides[0]?.title?.replace(/[^a-z0-9]/gi, '_') || 'presentation'}_${Date.now()}.html`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      
+      URL.revokeObjectURL(url)
+      setExportStatus('success')
+      
+      // Clear success status after 3 seconds
+      setTimeout(() => setExportStatus(null), 3000)
+    } catch (error) {
+      console.error('Export failed:', error)
+      setExportStatus('error')
+      setTimeout(() => setExportStatus(null), 3000)
+    } finally {
+      setIsExporting(false)
+    }
   }
 
-  const openPreview = () => {
-    const htmlContent = generateHTMLPresentation()
-    const newWindow = window.open('', '_blank')
-    newWindow.document.write(htmlContent)
-    newWindow.document.close()
+  const openPreview = async () => {
+    try {
+      setIsExporting(true)
+      
+      // Simulate processing time
+      await new Promise(resolve => setTimeout(resolve, 400))
+      
+      const htmlContent = generateHTMLPresentation()
+      const newWindow = window.open('', '_blank')
+      
+      if (!newWindow) {
+        throw new Error('Popup blocked. Please allow popups for this site.')
+      }
+      
+      newWindow.document.write(htmlContent)
+      newWindow.document.close()
+      setExportStatus('success')
+      setTimeout(() => setExportStatus(null), 2000)
+    } catch (error) {
+      console.error('Preview failed:', error)
+      setExportStatus('error')
+      setTimeout(() => setExportStatus(null), 3000)
+    } finally {
+      setIsExporting(false)
+    }
   }
 
   if (!slides || slides.length === 0) {
-    return null
+    return (
+      <div className="export-empty-state">
+        <FileText size={48} color="var(--spotify-text-muted)" />
+        <p className="export-empty-text">No slides to export</p>
+        <p className="export-empty-subtitle">Create some slides first to enable export</p>
+      </div>
+    )
   }
 
   return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ marginBottom: '20px' }}>
-        <h4 style={{ marginBottom: '10px', color: '#333' }}>Export Your Presentation</h4>
-        <p style={{ color: '#666', fontSize: '14px' }}>
-          Download as HTML file or preview in new window
-        </p>
+    <motion.div 
+      className="export-container"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <div className="export-header">
+        <div className="export-icon">
+          <FileText size={24} color="var(--spotify-green)" />
+        </div>
+        <div className="export-title-section">
+          <h3 className="export-title">Export Presentation</h3>
+          <p className="export-subtitle">
+            {slides.length} slide{slides.length !== 1 ? 's' : ''} ready for export
+          </p>
+        </div>
       </div>
-      
-      <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-        <button 
-          className="button" 
+
+      <div className="export-actions">
+        <motion.button
+          className="export-button export-button-primary"
           onClick={downloadHTML}
-          style={{ 
-            background: '#28a745',
-            fontSize: '16px',
-            padding: '12px 24px'
-          }}
+          disabled={isExporting}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: "spring", stiffness: 400, damping: 17 }}
         >
-          📥 Download HTML
-        </button>
-        
-        <button 
-          className="button" 
+          <div className="export-button-content">
+            {isExporting ? (
+              <div className="export-loading-spinner" />
+            ) : exportStatus === 'success' ? (
+              <Check size={18} />
+            ) : exportStatus === 'error' ? (
+              <AlertCircle size={18} />
+            ) : (
+              <Download size={18} />
+            )}
+            <span>
+              {isExporting ? 'Exporting...' : 
+               exportStatus === 'success' ? 'Downloaded!' :
+               exportStatus === 'error' ? 'Failed' : 'Download HTML'}
+            </span>
+          </div>
+        </motion.button>
+
+        <motion.button
+          className="export-button export-button-secondary"
           onClick={openPreview}
-          style={{ 
-            background: '#17a2b8',
-            fontSize: '16px',
-            padding: '12px 24px'
-          }}
+          disabled={isExporting}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: "spring", stiffness: 400, damping: 17 }}
         >
-          👁️ Preview
-        </button>
+          <div className="export-button-content">
+            {isExporting ? (
+              <div className="export-loading-spinner" />
+            ) : (
+              <Eye size={18} />
+            )}
+            <span>{isExporting ? 'Loading...' : 'Preview'}</span>
+          </div>
+        </motion.button>
       </div>
-      
-      <div style={{ 
-        marginTop: '15px', 
-        fontSize: '12px', 
-        color: '#888',
-        maxWidth: '400px',
-        margin: '15px auto 0'
-      }}>
-        <p>✓ Self-contained HTML file</p>
-        <p>✓ Includes all slides and speaker notes</p>
-        <p>✓ Keyboard navigation (arrow keys)</p>
-        <p>✓ Print-friendly layout</p>
+
+      <AnimatePresence>
+        {exportStatus && (
+          <motion.div
+            className={`export-status export-status-${exportStatus}`}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            {exportStatus === 'success' ? (
+              <p>✓ Export completed successfully</p>
+            ) : (
+              <p>⚠ Export failed. Please try again.</p>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="export-features">
+        <div className="export-feature">
+          <div className="export-feature-icon">✓</div>
+          <span>Self-contained HTML</span>
+        </div>
+        <div className="export-feature">
+          <div className="export-feature-icon">✓</div>
+          <span>Speaker notes included</span>
+        </div>
+        <div className="export-feature">
+          <div className="export-feature-icon">✓</div>
+          <span>Keyboard navigation</span>
+        </div>
+        <div className="export-feature">
+          <div className="export-feature-icon">✓</div>
+          <span>Print-friendly</span>
+        </div>
       </div>
-    </div>
+
+    </motion.div>
   )
 }
 

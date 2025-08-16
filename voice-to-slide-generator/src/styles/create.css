@@ -1,0 +1,111 @@
+/* CSS Variables */
+:root {
+  --spotify-black: #000000;
+  --spotify-dark-gray: #121212;
+  --spotify-gray: #191414;
+  --spotify-light-gray: #282828;
+  --spotify-lighter-gray: #3e3e3e;
+  --spotify-white: #ffffff;
+  --spotify-green: #1db954;
+  --spotify-green-hover: #1ed760;
+  --spotify-text-primary: #ffffff;
+  --spotify-text-secondary: #b3b3b3;
+  --spotify-text-muted: #6a6a6a;
+  --spotify-border: #2a2a2a;
+  --spotify-hover: rgba(255, 255, 255, 0.1);
+  --spotify-active: rgba(255, 255, 255, 0.2);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Circular', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  background-color: var(--spotify-black);
+  color: var(--spotify-text-primary);
+  overflow: hidden;
+  height: 100vh;
+}
+
+/* Main App Layout */
+.spotify-app {
+  display: flex;
+  height: 100vh;
+  background-color: var(--spotify-black);
+}
+
+/* Main Content Area */
+.spotify-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, var(--spotify-light-gray) 0%, var(--spotify-dark-gray) 300px);
+  overflow: hidden;
+}
+
+/* Content Area */
+.spotify-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 32px;
+}
+
+.content-header {
+  margin-bottom: 32px;
+}
+
+.content-title {
+  font-size: 32px;
+  font-weight: bold;
+  color: var(--spotify-text-primary);
+  margin-bottom: 8px;
+}
+
+.content-subtitle {
+  color: var(--spotify-text-secondary);
+  font-size: 14px;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.5s ease-out;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--spotify-black);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--spotify-lighter-gray);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--spotify-text-secondary);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .spotify-content {
+    padding: 16px;
+  }
+}
