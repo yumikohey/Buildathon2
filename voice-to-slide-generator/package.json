@@ -10,6 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@prismicio/client": "^7.20.0",
+    "@prismicio/next": "^2.0.1",
+    "@prismicio/react": "^3.2.1",
+    "framer-motion": "^12.23.12",
+    "lucide-react": "^0.539.0",
     "openai": "^5.12.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
